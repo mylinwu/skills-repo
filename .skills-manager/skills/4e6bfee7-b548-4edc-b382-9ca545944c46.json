@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "skill_id": "4e6bfee7-b548-4edc-b382-9ca545944c46",
+  "path": "video-shotcraft",
+  "path_key": "video-shotcraft",
+  "enabled": true,
+  "tags": [],
+  "source": {
+    "type": "skillssh",
+    "ref": "vincentwei1021/video-shotcraft/video-shotcraft",
+    "subpath": null,
+    "branch": null
+  }
+}
