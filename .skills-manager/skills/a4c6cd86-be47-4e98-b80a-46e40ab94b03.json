@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "skill_id": "a4c6cd86-be47-4e98-b80a-46e40ab94b03",
+  "path": "writing-fragments",
+  "path_key": "writing-fragments",
+  "enabled": true,
+  "tags": [],
+  "source": {
+    "type": "skillssh",
+    "ref": "mattpocock/skills/writing-fragments",
+    "subpath": "skills\\in-progress\\writing-fragments",
+    "branch": null
+  }
+}
