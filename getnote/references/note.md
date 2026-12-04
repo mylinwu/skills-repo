@@ -3,6 +3,16 @@
 
 通过官方 `getnote` CLI 完成真实操作。不要自己拼 OpenAPI 请求、ID 或笔记链接；机器调用优先使用 `-o json`，以退出码和下述结果契约判断结果。
 
+## 大结果按需读取
+
+先核对命令帮助和真实响应的 `response.compact.v1`。列表、搜索和批量读取可显式使用 `--response-mode compact`；省略参数的旧调用保持原样。服务未支持或超出预算时明确报错，不去掉 compact 重试。
+
+- 模糊问题先 `getnote search '<问题>' --response-mode compact --max-snippet-chars 400 -o json`；指定知识库时保留 `--kb`，不要扩大搜索范围。
+- 需要列候选时才调用 `getnote notes --response-mode compact --page-size 10 -o json`，带上真实时间、来源等条件。需要后续页时沿返回的 cursor 逐页读取并保留条件；compact 不与 `--all` 合用。若提示缩小页大小，保留筛选、移除旧 cursor/page 重新开始并按 ID 去重。
+- 只批读相关笔记：`getnote notes batch '<真实ID1>' '<真实ID2>' --response-mode compact --max-total-chars 8000 -o json`。`deferred_budget` / `pending_ids` 表示仍未读；改用 `note outline`、`note section` 按需核实，不提高预算或反复批读同一长文。
+- 列表 preview、搜索 snippet 和工具保存结果的预览都不是全文。遇到 persisted-output / 截断提示必须说明未读完；不能仅凭预览判断“没有相关内容”。原 `note` 详情及其他旧命令保持兼容，但不要用无界全文绕过 compact 错误。
+
+
 ## 统一结果判定
 
 所有 API 命令的 JSON 结果先看下面这层结构，再读取每条命令规定的 `data` 字段：
@@ -84,6 +94,8 @@ getnote notes --note-type local_audio --all -o json
 ```
 
 `original` 只按真实类型读取上述字段，并返回 `original_source`；原文缺失或类型不支持会报错，不能把评论或定位片段补成原文。列表中的 `content_state` 会标明正文被省略；详情接口返回完整正文和元数据。用 `metadata_state.reference/topics` 区分完整、部分、不可用的元数据；缺失的作者、书 ID、来源 URL 不猜测补写。
+
+列表、详情和知识库笔记里的 `generation_status` 表示 AI 生成进度：只有 `completed` 才是最终内容；`generating`、`attachment_processing`、`initializing` 时正文可能为空或只有一半，先告诉用户“还在生成”，过一会儿再用 `getnote note '<note_id>' -o json` 读详情；`failed` 说明生成失败，不把残缺正文当结果；`unknown` 或未知新值原样说明。字段缺失是旧服务端，不等于 completed，按原有方式读取即可。
 
 得到课程无需知识库：已知课程名/老师时先按搜索 Skill 执行 `getnote references list --source dedao --resource-type course --query '<课程名>' --all -o json`，再用真实课程容器身份筛选；author 精确匹配老师，query 可显式 prefix。同名版本先消歧，topics=[] 不阻断；不要求用户提供内部 ID。
 
@@ -197,7 +209,7 @@ getnote note section '<真实note_id>' --offset '<上次返回的offset>' --limi
 | `getnote image-operation <operation_id> -o json` | `success=true`、`data.operation_id/state/resume_until`，可选 `credential` | 按上面的状态分流，凭证不回显。 |
 | `getnote task <task_id> -o json` | `data.task_id/status/note_id?/msg?/error_msg?` | 仅 `done`/`success` 且有 `note_id` 为完成；`pending`/`processing` 是处理中；`failed` 说明真实原因。 |
 | `getnote notes -o json` | `data.notes[].note_id/title/note_url`；新筛选响应另有 `pagination` | 返回标题、字符串 ID 和真实链接。新筛选按 `pagination.has_more/next_cursor` 翻页；仅无 `pagination` 的旧响应按 `has_more/cursor`。旧 `total` 不能当作筛选后数量。 |
-| `getnote note <id> -o json` | `data.note.note_id/title/note_url/note_type`，按需读 `content` | 先给摘要和链接；私密全文只在用户明确要求时展开。 |
+| `getnote note <id> -o json` | `data.note.note_id/title/note_url/note_type`，按需读 `content`；可选 `generation_status` | 先给摘要和链接；私密全文只在用户明确要求时展开。`generation_status` 存在且不是 `completed` 时正文不是最终内容，稍后再读详情。 |
 | `getnote note outline <id> -o json` | `data.id/text/total/version/offset_unit` | 目录不是正文；使用返回的 UTF-16 offset。 |
 | `getnote note section <id> -o json` | `data.text/version/offset_unit` | 节选/关键词定位；保持版本，读完停止。 |
 | `getnote note original <id> -o json` | `data.note_id/title/original/original_source` | 只把 `original` 当原文；原文不可用会失败，不能拿评论或摘要补全。 |
@@ -214,3 +226,5 @@ getnote note section '<真实note_id>' --offset '<上次返回的offset>' --limi
 API 失败时回复失败步骤、`error.message/reason`、是否可重试和 `request_id`；不能把 HTTP 200 当业务成功。
 
 群聊或共享会话中只先展示必要标题和链接，不主动展开私密全文。
+
+- 引用原话、数字、日期或上限前，先核对实际读取的正文或对应分段；列表预览和搜索片段只用于定位。出处按实际读取范围列出；有待读或未覆盖的资料就说明缺口，不能宣称全部读完。
