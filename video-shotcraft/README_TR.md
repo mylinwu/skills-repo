@@ -10,7 +10,7 @@
 
 <a href="#support"><img src="https://img.shields.io/badge/%E2%98%95%20Support%20author-16803C?style=for-the-badge" alt="☕ Geliştiriciyi destekle" height="32"></a>
 
-[English](README.md) | [中文](README_CN.md) | [繁體中文](README_TW.md) | [日本語](README_JA.md) | [Русский](README_RU.md) | **Türkçe**
+[English](README.md) | [中文](README_CN.md) | [繁體中文](README_TW.md) | [日本語](README_JA.md) | [Русский](README_RU.md) | **Türkçe** | [العربية](README_AR.md)
 
 [![Galeri](https://img.shields.io/badge/Gallery-live%20previews-d3923c)](https://vincentwei1021.github.io/video-shotcraft/) <a href="#wechat-community"><img src="https://img.shields.io/badge/WeChat%20community-07C160?style=flat&amp;logo=wechat&amp;logoColor=white" alt="WeChat topluluğu" height="20"></a>
 [![Vitrin](https://img.shields.io/badge/Showcase-community%20videos-7c3aed)](https://vincentwei1021.github.io/video-shotcraft/showcase.html)
@@ -53,16 +53,6 @@ Bu bir yapay zeka video üreticisi değildir. Her kare, kendi ekran görüntüle
 ## ❤️ Sponsorlar
 
 <table>
-<tr>
-<td align="center" valign="middle" width="25%">
-  <a href="https://apinebula.ai/ref/HLROcb4p"><img src="./assets/readme/sponsors/apinebula.png" width="200" alt="APINEBULA logosu"></a><br>
-  <a href="https://apinebula.ai/ref/HLROcb4p"><b>APINEBULA</b></a>
-</td>
-<td>
-  <p>Bu projeye sponsor olduğu için APINEBULA'ya teşekkürler! APINEBULA, 银河录像局 tarafından işletilen kurumsal düzeyde bir yapay zeka API toplama platformudur. Geliştiriciler, ekipler ve kurumlar için büyük dil modeli API'lerine kararlı ve uygun maliyetli erişim sağlar; tek bir API üzerinden Claude, GPT, Gemini ve diğer önde gelen modellere normal fiyatın %6'sından başlayan fiyatlarla ulaşabilirsiniz.</p>
-  <p><a href="https://apinebula.ai/ref/HLROcb4p">Bu bağlantıdan kayıt olun</a> ve bakiye yüklerken <b>video</b> promosyon kodunu girerek <b>%10 indirim</b> kazanın.</p>
-</td>
-</tr>
 <tr>
 <td align="center" valign="middle" width="25%">
   <a href="https://www.openlux.ai/register?channel=c_n68puogw"><img src="./assets/readme/sponsors/openlux.png" width="168" alt="OpenLux logosu"></a><br>
@@ -291,10 +281,10 @@ Destek tamamen isteğe bağlıdır; yıldız vermek, geri bildirim paylaşmak ve
 
 ## 💬 WeChat topluluğu
 
-Yapay zeka uygulamaları, kodlama ve video üretimi hakkında sohbet etmek için “Vincent 的 AI 交流群 6” grubuna katılın.
+Yapay zeka uygulamaları, kodlama ve video üretimi hakkında sohbet etmek için “Vincent 的 AI 交流群 10” grubuna katılın.
 
-<a href="assets/wechat-group.png?v=6"><img src="assets/wechat-group.png?v=6" alt="Vincent'ın AI WeChat topluluğu QR kodu" width="400"></a>
+<a href="assets/wechat-group.png?v=10"><img src="assets/wechat-group.png?v=10" alt="Vincent'ın AI WeChat topluluğu QR kodu" width="400"></a>
 
 Katılmak için WeChat ile tarayın. Telefonda görseli kaydedip WeChat'in Tara özelliğinde albümünüzden seçebilirsiniz.
 
-Bu QR kod, WeChat bildirimine bağlı olarak **2026-12-06** tarihine kadar geçerlidir. Süresi dolduysa güncel katılım yolu için [X üzerinden Vincent ile iletişime geçin](https://x.com/VincentWei93).
+Bu QR kod, WeChat bildirimine bağlı olarak **2026-12-21** tarihine kadar geçerlidir. Süresi dolduysa güncel katılım yolu için [X üzerinden Vincent ile iletişime geçin](https://x.com/VincentWei93).
