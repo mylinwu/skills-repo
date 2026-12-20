@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "skill_id": "0bf803df-af97-44a6-9d66-77094cba2643",
+  "path": "openrouter-tts",
+  "path_key": "openrouter-tts",
+  "enabled": true,
+  "tags": [],
+  "source": {
+    "type": "skillssh",
+    "ref": "openrouterteam/skills/openrouter-tts",
+    "subpath": "skills\\openrouter-tts",
+    "branch": null
+  }
+}

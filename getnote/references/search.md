@@ -3,6 +3,16 @@
 
 通过官方 `getnote` CLI 搜索真实笔记。不要自己拼 OpenAPI 请求、笔记 ID 或访问链接。机器调用使用 `-o json`；只有退出码为 0 且 JSON 的 `success=true` 才是业务成功。
 
+## 大结果按需读取
+
+先核对命令帮助和真实响应的 `response.compact.v1`。列表、搜索和批量读取可显式使用 `--response-mode compact`；省略参数的旧调用保持原样。服务未支持或超出预算时明确报错，不去掉 compact 重试。
+
+- 模糊问题先 `getnote search '<问题>' --response-mode compact --max-snippet-chars 400 -o json`；指定知识库时保留 `--kb`，不要扩大搜索范围。
+- 需要列候选时才调用 `getnote notes --response-mode compact --page-size 10 -o json`，带上真实时间、来源等条件。需要后续页时沿返回的 cursor 逐页读取并保留条件；compact 不与 `--all` 合用。若提示缩小页大小，保留筛选、移除旧 cursor/page 重新开始并按 ID 去重。
+- 只批读相关笔记：`getnote notes batch '<真实ID1>' '<真实ID2>' --response-mode compact --max-total-chars 8000 -o json`。`deferred_budget` / `pending_ids` 表示仍未读；改用 `note outline`、`note section` 按需核实，不提高预算或反复批读同一长文。
+- 列表 preview、搜索 snippet 和工具保存结果的预览都不是全文。遇到 persisted-output / 截断提示必须说明未读完；不能仅凭预览判断“没有相关内容”。原 `note` 详情及其他旧命令保持兼容，但不要用无界全文绕过 compact 错误。
+
+
 ## 何时使用
 
 - “关于某主题、模糊记忆”：使用 `getnote search`；明确书籍/来源或要全量时按下方路径选择。
@@ -75,7 +85,7 @@ getnote notes --source dedao --note-type ref --article-url '<真实文章URL>' -
 
 仅当上面的路径选择需要语义搜索时执行；没有指定知识库不等于必须先语义搜索。
 
-定位时可显式使用 `getnote search '<主题>' --response-mode snippet --max-snippet-chars 400 -o json`，需当前接口声明 search.snippet.v1。旧调用不加参数仍返回原契约。摘要 full 只表示本次命中的完整片段，不是全文；保留 snippet_source、truncated、content_state 和资源身份，未知来源/类型原样保留。需要全文时读真实笔记详情。
+定位时可显式使用 `getnote search '<主题>' --response-mode snippet --max-snippet-chars 400 -o json`，需当前接口声明 search.snippet.v1。旧调用不加参数仍返回原契约。摘要 full 只表示本次命中的完整片段，不是全文；保留 snippet_source、truncated、content_state 和资源身份，未知来源/类型原样保留。需要全文时读真实笔记详情。详情或列表带 `generation_status` 且不是 `completed` 时，正文还在生成或失败，不当最终内容引用，稍后再读详情。
 
 1. 用户没有指定知识库时，执行 `getnote search <query> --limit <1-10> -o json`。默认上限是 10，不能自行放大。
 2. 用户指定知识库名称时，先按其类型执行 `getnote kbs --scope <scope> -o json`；默认查 `DEFAULT`，书籍、客户档案和团队知识库分别使用 `BOOKSPACE`、`CUSTOMER`、`TEAMSPACE`。用返回的真实 `topic_id` 和 `scope` 匹配；同名或意图不明确时必须让用户选择。
@@ -124,3 +134,5 @@ getnote search "客户反馈" --kb <topic_id> --limit 5 -o json
 - 若 CLI 提示“搜索服务响应超时”，这是检索未完成，不是“没有结果”。建议稍后重试，或缩小关键词、指定知识库后再试；不要伪造空列表。
 - 检索结果可能包含私密正文。群聊或共享会话默认只展示标题、必要摘要和真实链接；用户明确要求后再展开全文。
 - 用户选中结果后，复用返回的字符串 `note_id`，再读取 `getnote note <note_id> -o json`；不要从 URL 截取或转换为数字。
+
+- 引用原话、数字、日期或上限前，先核对实际读取的正文或对应分段；列表预览和搜索片段只用于定位。出处按实际读取范围列出；有待读或未覆盖的资料就说明缺口，不能宣称全部读完。
