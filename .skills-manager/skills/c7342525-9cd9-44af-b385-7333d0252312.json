@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "skill_id": "c7342525-9cd9-44af-b385-7333d0252312",
+  "path": "qiaomu-download",
+  "path_key": "qiaomu-download",
+  "enabled": true,
+  "tags": [],
+  "source": {
+    "type": "skillssh",
+    "ref": "joeseesun/qiaomu-download/qiaomu-download",
+    "subpath": null,
+    "branch": null
+  }
+}

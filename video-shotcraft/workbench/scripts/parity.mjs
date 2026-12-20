@@ -20,6 +20,9 @@ const args = process.argv.slice(2);
 const opt = (k, d) => { const i = args.indexOf(`--${k}`); return i >= 0 ? args[i + 1] : d; };
 const FRAMES = opt("frames", "150,240,470,1000").split(",").map(Number);
 const TOL = Number(opt("tolerance", "2"));
+// 程序化 API 不读 remotion.config.ts：允许环境变量指定浏览器，默认回落到系统 Chrome，
+// 避免 headless shell 下载在网络受限环境卡死（与成片工程 Config.setBrowserExecutable 同源）。
+const browserExecutable = process.env.REMOTION_BROWSER_EXECUTABLE ?? (existsSync("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome") ? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" : undefined);
 
 if (!existsSync(join(wb, "proj", "workbench.ts"))) {
   console.error("未链接带清单的成片工程：先 node scripts/open.mjs <工程目录>");
@@ -66,9 +69,9 @@ const serveUrl = await bundle({
 });
 
 const render = async (id, frame) => {
-  const composition = await selectComposition({ serveUrl, id, inputProps: {} });
+  const composition = await selectComposition({ serveUrl, id, inputProps: {}, browserExecutable });
   const output = join(out, `${id}-f${frame}.png`);
-  await renderStill({ composition, serveUrl, output, frame, imageFormat: "png", chromiumOptions: { gl: "angle" } });
+  await renderStill({ composition, serveUrl, output, frame, imageFormat: "png", chromiumOptions: { gl: "angle" }, browserExecutable });
   return output;
 };
 
