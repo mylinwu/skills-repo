@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "skill_id": "dbfe0d95-4ec1-43f4-a52b-c16d17bc503b",
+  "path": "rea-video",
+  "path_key": "rea-video",
+  "enabled": true,
+  "tags": [],
+  "source": {
+    "type": "skillssh",
+    "ref": "juneyaooo/rea-video/rea-video",
+    "subpath": "skills/rea-video",
+    "branch": null
+  }
+}
