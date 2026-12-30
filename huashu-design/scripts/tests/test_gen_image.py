@@ -1,3 +1,5 @@
+import contextlib
+import io
 import os
 import sys
 import tempfile
@@ -51,6 +53,47 @@ class GenImage(unittest.TestCase):
             self.assertIsNone(gen_image.pick_new(after, after, f'session id: {SID}'))
 
     @unittest.skipIf(Image is None, '需要 Pillow')
+    def test_parallel_runs_never_guess_whose_image_it_is(self):
+        with tempfile.TemporaryDirectory() as t:
+            p = Path(t) / 'x.png'
+            p.write_bytes(b'x')
+            self.assertIsNone(gen_image.pick_new(set(), {p}, '日志里没有会话号', strict=True))
+
+    def test_batch_skips_what_exists_and_reports_the_rest(self):
+        with tempfile.TemporaryDirectory() as t:
+            t = Path(t)
+            (t / '有了.jpg').write_bytes(b'x')
+            (t / '图单.json').write_text('[{"prompt":"a","out":"有了.jpg"},{"prompt":"b","out":"img/b.jpg","size":"800x600","ref":"有了.jpg"},'
+                                       '{"prompt":"c","out":"img/c.jpg"}]', encoding='utf-8')
+            seen = []
+
+            def fake(cmd, **kw):
+                seen.append(cmd)
+                self.assertEqual(kw['env']['HD_GEN_STRICT'], '1')
+                self.assertEqual(kw['env']['PYTHONIOENCODING'], 'utf-8')
+                self.assertEqual(kw['encoding'], 'utf-8')
+                return mock.Mock(returncode=int('c' in cmd), stdout='✓ 或 ✗', stderr='')
+            with contextlib.redirect_stdout(io.StringIO()) as out:
+                self.assertEqual(gen_image.batch(t / '图单.json', 'auto', None, 60, run=fake), 1)
+            self.assertEqual(len(seen), 2)
+            b = next(c for c in seen if 'b' in c)
+            self.assertIn(str(t.resolve() / '有了.jpg'), b)
+            self.assertIn('1 张没成', out.getvalue())
+            with contextlib.redirect_stdout(io.StringIO()):
+                for bad in ('{}', '[{"prompt":"主视觉：____","out":"x.jpg"}]'):
+                    (t / '坏.json').write_text(bad, encoding='utf-8')
+                    self.assertEqual(gen_image.batch(t / '坏.json', 'auto', None, 60, run=fake), 2)
+
+    def test_batch_waits_for_the_picture_it_refers_to(self):
+        with tempfile.TemporaryDirectory() as t:
+            t, seen = Path(t), []
+            (t / '图单.json').write_text('[{"prompt":"夜","out":"img/b.jpg","ref":"img/a.jpg"},{"prompt":"昼","out":"img/a.jpg"},{"prompt":"近","out":"c.jpg"}]', encoding='utf-8')
+            with contextlib.redirect_stdout(io.StringIO()):
+                gen_image.batch(t / '图单.json', 'auto', None, 60, run=lambda cmd, **kw: seen.append(cmd[3]) or mock.Mock(returncode=0, stdout='✓', stderr=''))
+            self.assertEqual(seen[-1], '夜')
+            self.assertEqual(len(seen), 3)
+
+    @unittest.skipIf(Image is None, '需要 Pillow')
     def test_fit_covers_then_crops_without_stretching(self):
         out = gen_image.fit(Image.new('RGB', (1024, 1024), 'red'), (1200, 600))
         self.assertEqual(out.size, (1200, 600))
@@ -60,9 +103,10 @@ class GenImage(unittest.TestCase):
             out = Path(td) / 'x.png'
             done = mock.Mock(stdout='CANNOT_GENERATE', stderr='')
             with mock.patch('gen_image.shutil.which', return_value='/bin/codex'), \
-                 mock.patch('gen_image.subprocess.run', return_value=done), \
+                 mock.patch('gen_image.subprocess.run', return_value=done) as run_mock, \
                  mock.patch('gen_image.snapshot', return_value=set()):
-                self.assertEqual(gen_image.main(['--prompt', 'p', '--out', str(out)]), 1)
+                self.assertEqual(gen_image.main(['--prompt', '一碗红烧肉', '--out', str(out)]), 1)
+            self.assertEqual(run_mock.call_args.kwargs.get('encoding'), 'utf-8')
             self.assertFalse(out.exists())
 
     def test_without_codex_it_says_where_else_to_get_images(self):

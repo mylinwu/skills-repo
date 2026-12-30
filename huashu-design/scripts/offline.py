@@ -3,7 +3,7 @@
 
     python3 scripts/offline.py 设计稿.html              # 写到 设计稿.offline.html
     python3 scripts/offline.py 设计稿.html -o 交付.html
-    python3 scripts/offline.py 设计稿.html --inline-local   # 连本地图片也嵌进去，只交一个文件
+    python3 scripts/offline.py 设计稿.html --inline-local   # 本地图片、脚本、样式也嵌进去，只交一个文件
 
 做四件事：
 - React／ReactDOM 换成本 skill 自带的生产版（assets/vendor/），内联进页面；
@@ -17,8 +17,9 @@ CDN 断连时 React 和 Babel 用本地副本，照样能转；字体连不上�
 import argparse
 import base64
 import io
+import mimetypes
 import re
-from urllib.parse import quote
+from urllib.parse import quote, unquote
 import sys
 from pathlib import Path
 
@@ -59,7 +60,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('html')
     ap.add_argument('-o', '--out')
-    ap.add_argument('--inline-local', action='store_true', help='本地图片也转成 data URI 嵌进去')
+    ap.add_argument('--inline-local', action='store_true', help='本地图片、脚本、样式也嵌进去，只交一个文件')
     a = ap.parse_args()
     try:
         from playwright.sync_api import sync_playwright
@@ -155,8 +156,9 @@ def main():
         subset_css = []
         gfams = {f for u in got if 'fonts.googleapis.com' in u for f in
                  re.findall(r'font-family:\s*["\']?([^;"\']+)', got[u][0].decode('utf-8', 'replace'))}
-        chars = sorted({c for c in pg.evaluate('document.body.innerText') + ''.join(compiled)
-                        + re.sub(r'<!--.*?-->|data:[^"\')]+', '', html, flags=re.S) if ord(c) > 32})
+        # 空格一定要带上：浏览器拿「unicode-range 里含空格的第一款字体」定行高和基线，缺了它整页会错位、换行也会变
+        chars = sorted({c for c in ' ' + pg.evaluate('document.body.innerText') + ''.join(compiled)
+                        + re.sub(r'<!--.*?-->|data:[^"\')]+', '', html, flags=re.S) if ord(c) >= 32})
         combos = sorted({(f, w, st) for f, w, st, _ in faces if f in gfams})
         for fam, wt, st in combos:
             for i in range(0, len(chars), 400):
@@ -210,7 +212,18 @@ def main():
     # 3. 改写 HTML
     lib_used = set()
 
+    def inline_css_url(m, base_dir):   # CSS 里的背景图；字体和 data: 不动
+        u = m.group(2)
+        body, ctype = got.get(u, (None, None))
+        p = base_dir / unquote(u.split('?')[0].split('#')[0])
+        if body is None and a.inline_local and not re.match(r'[a-z]+:|#|//', u, re.I) and p.is_file():
+            body, ctype = p.read_bytes(), mimetypes.guess_type(p.name)[0]
+        return f'url({data_uri(body, ctype)})' if body and ctype else m.group(0)
+
     def script_sub(m):
+        attrs = m.group(1) + m.group(3)
+        if re.search(r'\btype=["\']text/babel["\']', attrs, re.I):
+            return m.group(0)
         url = m.group(2)
         k = lib_of(url)
         if k == 'babel' and blocks:
@@ -222,6 +235,14 @@ def main():
             if url in got:
                 return f'<script>{js_safe(got[url][0].decode("utf-8", "replace"))}</script>'
             warns.append(f'外链脚本没取到，保留原链接：{url[:90]}')
+        elif a.inline_local and not re.match(r'[a-z]+:|//', url, re.I):
+            p = (src.parent / unquote(url.split('?')[0].split('#')[0])).resolve()
+            if p.is_file():
+                if re.search(r'\b(defer|async)\b', attrs, re.I):   # 内联脚本不认 defer，会抢在页面前面跑；换成 data: 地址，时机不变
+                    return m.group(0).replace(url, data_uri(p.read_bytes(), 'text/javascript;charset=utf-8'), 1)
+                ta = re.search(r'\btype=["\']([^"\']+)["\']', attrs, re.I)
+                t = f' type="{ta.group(1)}"' if ta else ''
+                return f'<script{t}>{js_safe(p.read_text(encoding="utf-8", errors="replace"))}</script>'
         return m.group(0)
 
     html2 = SCRIPT_SRC.sub(script_sub, html)
@@ -232,7 +253,20 @@ def main():
         tag, url = m.group(0), m.group(1)
         if re.search(r'rel=["\']?(preconnect|dns-prefetch)', tag, re.I):
             return ''
-        if not url.startswith('http') or not re.search(r'rel=["\']?stylesheet', tag, re.I):
+        if not re.search(r'rel=["\']?stylesheet', tag, re.I):
+            return tag
+        if not url.startswith('http'):
+            if a.inline_local and not re.match(r'[a-z]+:|//', url, re.I):
+                p = (src.parent / unquote(url.split('?')[0].split('#')[0])).resolve()
+                if p.is_file():
+                    css = p.read_text(encoding='utf-8', errors='replace')
+                    if re.search(r'@import\s+(?:url\()?["\']?(?![\s"\']|url\(|[a-z]+:|//)', css, re.I):   # 嵌进去以后它找不到旁边那份
+                        warns.append(f'{url[:90]} 里用 @import 带了别的样式，没嵌；和 html 放在一起交')
+                        return tag
+                    css = re.sub(r'url\((["\']?)([^"\')]{1,500})\1\)', lambda u: inline_css_url(u, p.parent), css)
+                    css = css.replace('</style', r'<\/style')
+                    media = re.search(r'\bmedia=["\'][^"\']*["\']', tag, re.I)   # 打印样式不能变成全局样式
+                    return f'<style{" " + media.group(0) if media else ""}>{css}</style>'
             return tag
         if url not in got:
             warns.append(f'样式没取到，保留外链（断网时回落系统字）：{url[:90]}')
@@ -258,14 +292,15 @@ def main():
         if u.startswith('http') and u in got:
             return f'{m.group(1)}{data_uri(*got[u])}{m.group(3)}'
         if a.inline_local and not u.startswith(('http', 'data:')):
-            p = (src.parent / u).resolve()
-            if p.exists():
+            p = (src.parent / unquote(u.split('?')[0])).resolve()
+            if p.is_file():
                 ext = p.suffix.lower().lstrip('.')
                 ctype = {'jpg': 'image/jpeg', 'jpeg': 'image/jpeg', 'svg': 'image/svg+xml'}.get(ext, f'image/{ext}')
                 return f'{m.group(1)}{data_uri(p.read_bytes(), ctype)}{m.group(3)}'
         return m.group(0)
 
     html2 = re.sub(r'(<img\b[^>]*\bsrc=["\'])([^"\']+)(["\'])', img_sub, html2, flags=re.I)
+    html2 = re.sub(r'url\((["\']?)([^"\')]{1,500})\1\)', lambda m: inline_css_url(m, src.parent), html2)
     out.write_text(html2, encoding='utf-8')
 
     # 4. 断网重开，比一遍
