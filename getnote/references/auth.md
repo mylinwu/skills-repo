@@ -11,8 +11,8 @@
 
 按顺序执行，已经满足的步骤直接跳过：
 
-1. 用 `command -v getnote` 检查官方 CLI。缺失时调用平台根据 `SKILL.md` frontmatter 提供的 `@getnote/cli` 安装流程；不要让用户选择安装方式，不查找或运行 `scripts/install.sh`。
-2. 执行 `getnote version` 和 `getnote auth status`。未登录时运行 `getnote auth login`，让用户只在浏览器中确认，不索要 API Key、Cookie 或 Authorization。
+1. 执行 `getnote version` 检查官方 CLI（macOS、Linux、Windows 通用）。命令不存在或无法启动时调用平台根据 `SKILL.md` frontmatter 提供的 `@getnote/cli` 安装流程；不要让用户选择安装方式，不查找或运行 `scripts/install.sh`。
+2. 执行 `getnote auth status`。未登录时运行 `getnote auth login`，让用户只在浏览器中确认，不索要 API Key、Cookie 或 Authorization。
 3. 执行 `getnote doctor -o json`。只有退出码为 0、`diagnostics_completed=true` 且 `ready=true`，才能宣布连接完成；先处理 `issues[].blocking=true`。`next_actions[]` 中涉及安装、更新或本地文件变更的动作，须先说明影响并取得用户同意，不能因诊断建议而自动执行。
 4. 先用 `getnote notes --limit 1 -o json` 做无写入验收。只有用户同意创建测试内容时，才保存测试笔记。
 
@@ -54,7 +54,7 @@
 
 ## CLI 更新闭环
 
-用户说“更新得到大脑”已经构成完整更新授权，不要求用户选择内部组件：
+用户明确要求更新得到大脑时，执行前说明将升级官方 CLI、同步其随附的五个得到大脑领域 Skill，并完成诊断；不修改无关 Skill。仅要求更新当前独立 Skill 时走宿主更新，不执行下面的 CLI 更新。
 
 1. 执行 `getnote update --check`，随后执行 `getnote update`；默认流程会升级 CLI、同步五个领域 Skill 并运行 doctor。
 2. 如果 CLI 明确要求由宿主或包管理器完成升级，使用平台声明的 `@getnote/cli` 安装流程，不下载或执行本地脚本。
@@ -87,3 +87,22 @@
 - 用户未明确要求时不退出登录。
 - 授权超时、拒绝或验证码过期时重新启动一次登录流程，不复用旧 code。
 - 失败时保留执行步骤、错误原因和 `request_id`；不要只回复“连接失败”。
+
+## 个人画像与记忆统计
+
+用户明确要读取得到大脑的「小步眼中的你」，可以在授权后继续读取。仅完成授权、未说明要读时，先问一句并等同意。会员和非会员都能读已有画像。读取不会触发生成。画像是 AI 总结，以用户最新陈述为准，写入可外发的内容前核实。 没有画像时照实说明，服务允许生成时可以询问用户是否要生成。 使用 `getnote user profile -o json`，复用 `user.profile.read`。
+
+当用户明确要求或同意首次生成画像时，从 `getnote capabilities -o json` 检查是否列出 `user generate-profile`。支持时执行 `getnote user generate-profile --yes -o json`。旧版 CLI 缺少此命令时，引导用户更新 CLI。已有画像返回 `hit`。返回 `generating` 时，请用户过几分钟再来查看，通过读取入口查状态。失败或结果不明时先查状态，停止自动重试。暂时无法生成时直接说明。
+
+用户明确问笔记数或各来源内容数量时用 `getnote user memory-assets -o json`，需要 user.memory.stats.read，与画像分开授权。笔记数用 note；total 是学习留痕，不是笔记数也不是各项之和；knowledge 是知识库内容条数，dedao 是学习记录，recorder 是录音卡笔记。has_dedao=false 表示未绑定；读取失败不能当零。旧 OAuth 仅在实际需要新能力且缺权限时补授权，原有权限不变。不接受指定其他用户 ID。
+
+### 怎么用这两项能力
+
+- “我的得到大脑有多少条笔记？”→ 读取记忆资产统计，只用 `note` 回答笔记数。
+- “分别看看我的笔记、知识库内容和得到学习记录有多少条。”→ 分来源展示统计，不相加；`knowledge` 是内容条数，不是知识库个数。
+- “根据小步眼中的你，说说你对我的工作习惯有哪些了解。”→ 读取个人画像，注明这是已有 AI 总结，并请用户纠正过时或不准确的内容。
+- “上次会议我答应了什么？”→ 搜索并阅读会议笔记，不能用画像或数量统计代替事实依据。
+
+统计只返回当前数量，不提供具体记忆、时间线、历史增量或跨端同步状态。`total` 单独称“学习留痕”，不是笔记数，也不是各来源之和。`has_dedao=false` 只表示未绑定得到账号，不代表用户没有学习记录；失败或缺失的字段不能报成零。`growth_badge` 按原文展示，不据此推算统计周期。
+
+两项能力分别需要 `user.profile.read` 和 `user.memory.stats.read`；只在用户实际需要且缺少权限时补授对应权限，保留原有授权。会员、非会员都可读取已有数据；读取不生成或刷新画像，不新增记忆。

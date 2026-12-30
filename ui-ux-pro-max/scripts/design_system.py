@@ -16,6 +16,7 @@ Usage:
 """
 
 import csv
+import hashlib
 import json
 import os
 import re
@@ -25,6 +26,7 @@ import tempfile
 import unicodedata
 from datetime import datetime
 from pathlib import Path
+from typing import Optional
 from core import search, DATA_DIR
 from reasoning_contract import apply_decision_rules, parse_decision_rules
 
@@ -40,12 +42,68 @@ REASONING_FILE = "ui-reasoning.csv"
 
 _RTL_LANGUAGES = {"ar", "fa", "he", "ps", "ur", "yi"}
 
+# High-frequency characters that exist in only one Chinese script. Characters
+# shared by both scripts (e.g. 中, 文, 網 vs 网 aside) carry no signal and are
+# ignored, so a query made only of shared characters stays plain "zh".
+_HANS_ONLY_CHARS = frozenset(
+    "们这个网页设计数据医疗电务应开关员级东车门问间时会对说经济产业实现发动学习书语读写图标"
+    "颜体买卖货购单订预约银统视频戏乐爱导仪盘录户册码钱价报赛运农资讯号线络机构际联简为与么"
+    "从进选择项题头显状态览浏链层类别处认证权隐护账结馆饭宾剧场画风洁质专职区块历诊费广亲"
+)
+_HANT_ONLY_CHARS = frozenset(
+    "們這個網頁設計數據醫療電務應開關員級東車門問間時會對說經濟產業實現發動學習書語讀寫圖標"
+    "顏體買賣貨購單訂預約銀統視頻戲樂愛導儀盤錄戶冊碼錢價報賽運農資訊號線絡機構際聯簡為與麼"
+    "從進選擇項題頭顯狀態覽瀏鏈層類別處認證權隱護賬結館飯賓劇場畫風潔質專職區塊歷診費廣親"
+) - _HANS_ONLY_CHARS
+_HANS_ONLY_CHARS = _HANS_ONLY_CHARS - _HANT_ONLY_CHARS
+_HAN_RE = re.compile(r"[\u3400-\u4dbf\u4e00-\u9fff]")
+_KANA_HANGUL_RE = re.compile(r"[\u3040-\u30ff\uac00-\ud7af]")
+
+# Font pairing rows in typography.csv used for each Chinese script.
+_CHINESE_TYPOGRAPHY = {"hant": "Chinese Traditional", "hans": "Chinese Simplified"}
+
+
+def _infer_chinese_lang(text: str):
+    """Return zh-Hant, zh-Hans or zh for Chinese text, None otherwise.
+
+    Japanese (kana) and Korean (hangul) text is left alone. When both scripts
+    are equally represented, or only shared characters appear, returns "zh".
+    """
+    text = str(text or "")
+    if not _HAN_RE.search(text) or _KANA_HANGUL_RE.search(text):
+        return None
+    hant = sum(1 for ch in text if ch in _HANT_ONLY_CHARS)
+    hans = sum(1 for ch in text if ch in _HANS_ONLY_CHARS)
+    if hant > hans:
+        return "zh-Hant"
+    if hans > hant:
+        return "zh-Hans"
+    return "zh"
+
+
+def _chinese_script(lang: str):
+    """Map a BCP 47 tag to "hant" / "hans" (None when not a scripted Chinese tag)."""
+    parts = [p.lower() for p in str(lang or "").replace("_", "-").split("-") if p]
+    if not parts or parts[0] != "zh":
+        return None
+    # In BCP 47 tags the explicit script precedes the region.
+    for subtag in parts[1:]:
+        if subtag in _CHINESE_TYPOGRAPHY:
+            return subtag
+        if subtag in {"tw", "hk", "mo"}:
+            return "hant"
+        if subtag in {"cn", "sg", "my"}:
+            return "hans"
+    return None
+
 
 def resolve_preview_locale(text: str, lang: str = None, direction: str = None) -> tuple:
     """Resolve preview language and direction; only letters count for inference."""
-    if lang:
-        default_direction = "rtl" if lang.split("-")[0].lower() in _RTL_LANGUAGES else "ltr"
-        return lang, direction or default_direction
+    normalized_lang = str(lang).strip().replace("_", "-") if lang is not None else ""
+    if normalized_lang:
+        primary_subtag = normalized_lang.split("-")[0].lower()
+        default_direction = "rtl" if primary_subtag in _RTL_LANGUAGES else "ltr"
+        return normalized_lang, direction or default_direction
 
     for character in text:
         if not character.isalpha() or unicodedata.bidirectional(character) not in {"R", "AL"}:
@@ -59,6 +117,9 @@ def resolve_preview_locale(text: str, lang: str = None, direction: str = None) -
             inferred_lang = "und"
         return inferred_lang, direction or "rtl"
 
+    chinese_lang = _infer_chinese_lang(text)
+    if chinese_lang:
+        return chinese_lang, direction or "ltr"
     return "en", direction or "ltr"
 
 
@@ -244,8 +305,16 @@ _DARK_QUERY_MARKERS = (
     "night mode", "midnight", "oled", "amoled",
 )
 
+_THEME_QUERY_RE = re.compile(
+    r"\b(?:(?P<negated>no|not|without|avoid)\s+(?:(?:use|using|a)\s+)?)?"
+    r"(?:(?P<light>light[\s-]+(?:modes?|themes?|ui))|"
+    r"dark[\s-]*(?:modes?|themes?|ui)|night[\s-]+mode)\b",
+    re.IGNORECASE,
+)
+
 # Anti-pattern clauses that contradict a resolved dark mode.
 _DARK_ANTI_PATTERN_MARKERS = ("dark mode", "dark modes", "dark theme")
+_LIGHT_DEFAULT_ANTI_PATTERNS = {"light mode", "light mode default", "light mode by default"}
 
 # Relative luminance below which a Background hex counts as a dark surface.
 # #1F2937 (the lightest dark background in colors.csv) sits at ~0.026 and
@@ -304,12 +373,37 @@ def _style_is_dark_primary(style: dict) -> bool:
     return any(marker in declared for marker in _DARK_PRIMARY_MARKERS)
 
 
+def _is_negated_dark(match) -> bool:
+    return bool(match["negated"]) and not match["light"]
+
+
+def _strip_negated_dark(query: str) -> str:
+    """Drop "without dark mode"-style phrases so they do not read as a dark request."""
+    if not query or not any(_is_negated_dark(match) for match in _THEME_QUERY_RE.finditer(query)):
+        return query
+    return " ".join(_THEME_QUERY_RE.sub(
+        lambda match: " " if _is_negated_dark(match) else match.group(0), query).split())
+
+
 def _query_wants_dark(query: str) -> bool:
     """True when the query explicitly asks for a dark theme."""
-    lowered = (query or "").lower()
+    lowered = (_strip_negated_dark(query) or "").lower()
     # Anchor at a word start so "homeschooled" or "water-cooled" is not "oled".
     return any(re.search(r"(?<!\w)" + re.escape(marker), lowered)
                for marker in _DARK_QUERY_MARKERS)
+
+
+def _light_mode_search_query(query: str) -> Optional[str]:
+    """Separate an explicit light-only request from the product search terms."""
+    query = query or ""
+    requests = [match for match in _THEME_QUERY_RE.finditer(query) if not match["negated"]]
+    if not requests or any(not match["light"] for match in requests):
+        return None
+    return _THEME_QUERY_RE.sub(" ", query).strip()
+
+
+def _style_suits_light_mode(style: dict) -> bool:
+    return not _style_is_dark_primary(style) and style.get("Light Mode ✓") != "not-recommended"
 
 
 def _resolve_color_mode(query: str, style: dict) -> str:
@@ -346,12 +440,29 @@ def _derive_dark_palette(palette: dict) -> dict:
     return derived
 
 
+def _derive_light_palette(palette: dict) -> dict:
+    """Keep the product colors and replace dark semantic surfaces with light ones."""
+    return {
+        **palette,
+        "Background": "#F8FAFC",
+        "Foreground": "#0F172A",
+        "Card": "#FFFFFF",
+        "Card Foreground": "#0F172A",
+        "Muted": "#E2E8F0",
+        "Muted Foreground": "#334155",
+        "Border": "#CBD5E1",
+        "Ring": "#2563EB",
+        "Notes": "Light surfaces with the product palette's accent colors",
+        "_mode_derivation": "derived-light",
+    }
+
+
 def _select_palette_for_mode(palettes: list, mode: str,
-                             category: str = None) -> dict:
+                             category: str = None, *, explicit_light: bool = False) -> dict:
     """Pick the highest-ranked palette matching the resolved mode.
 
-    Only the dark case filters. Light is left on the existing "top hit wins"
-    behaviour so queries that never mention a mode keep their current palette.
+    Explicit light requests need light surfaces. Implicit light keeps the
+    existing top-hit behavior.
     Falls back to the top hit when the data has no matching ramp.
     """
     if not palettes:
@@ -361,6 +472,11 @@ def _select_palette_for_mode(palettes: list, mode: str,
          if palette.get("Product Type") == category),
         None,
     )
+    if explicit_light:
+        palette = category_palette or next(
+            (row for row in palettes if not _palette_is_dark(row)), palettes[0]
+        )
+        return _derive_light_palette(palette) if _palette_is_dark(palette) else palette
     if category_palette:
         if mode == "dark" and not _palette_is_dark(category_palette):
             return _derive_dark_palette(category_palette)
@@ -372,8 +488,14 @@ def _select_palette_for_mode(palettes: list, mode: str,
     return palettes[0]
 
 
-def _filter_anti_patterns_for_mode(anti_patterns: str, mode: str) -> str:
-    """Drop "avoid dark mode" advice once dark mode is the resolved answer."""
+def _filter_anti_patterns_for_mode(anti_patterns: str, mode: str, *,
+                                   explicit_light: bool = False) -> str:
+    """Drop advice that directly contradicts the chosen color mode."""
+    if explicit_light:
+        return " + ".join(
+            clause.strip() for clause in (anti_patterns or "").split("+")
+            if clause.strip() and clause.strip().lower() not in _LIGHT_DEFAULT_ANTI_PATTERNS
+        )
     if mode != "dark" or not anti_patterns:
         return anti_patterns
     kept = [
@@ -408,6 +530,24 @@ def _button_outline_text_color(colors: dict) -> str:
     return colors.get("foreground") or primary
 
 
+class DataFileError(Exception):
+    """A data file the design system depends on is missing or unreadable."""
+
+
+def _read_csv_rows(filepath: Path) -> list:
+    """Read every row of a required CSV, raising DataFileError on failure."""
+    if not filepath.is_file():
+        raise DataFileError(f"Required data file not found: {filepath}")
+    try:
+        with open(filepath, 'r', encoding='utf-8', newline='') as f:
+            rows = list(csv.DictReader(f))
+    except (OSError, UnicodeDecodeError, csv.Error) as exc:
+        raise DataFileError(f"Unable to read required data file: {filepath}") from exc
+    if not rows:
+        raise DataFileError(f"Required data file is empty: {filepath}")
+    return rows
+
+
 # ============ DESIGN SYSTEM GENERATOR ============
 class DesignSystemGenerator:
     """Generates design system recommendations from aggregated searches."""
@@ -420,32 +560,28 @@ class DesignSystemGenerator:
 
     def _load_reasoning(self) -> list:
         """Load reasoning rules from CSV."""
-        filepath = DATA_DIR / REASONING_FILE
-        if not filepath.exists():
-            return []
-        with open(filepath, 'r', encoding='utf-8') as f:
-            return list(csv.DictReader(f))
+        return _read_csv_rows(DATA_DIR / REASONING_FILE)
 
     def _load_styles(self) -> list:
-        filepath = DATA_DIR / "styles.csv"
-        if not filepath.exists():
-            return []
-        with open(filepath, 'r', encoding='utf-8') as f:
-            return list(csv.DictReader(f))
+        return _read_csv_rows(DATA_DIR / "styles.csv")
+
+    @staticmethod
+    def _typography_row(pairing_name: str) -> dict:
+        """Return the typography.csv row with this Font Pairing Name ({} if absent)."""
+        for row in _read_csv_rows(DATA_DIR / "typography.csv"):
+            if row.get("Font Pairing Name", "").strip().casefold() == pairing_name.casefold():
+                return row
+        return {}
 
     def _load_landing_patterns(self) -> dict:
-        filepath = DATA_DIR / "landing.csv"
-        if not filepath.exists():
-            return {}
-        with open(filepath, 'r', encoding='utf-8') as f:
-            lookup = {}
-            for row in csv.DictReader(f):
-                identities = [row.get("Pattern ID", ""), row.get("Pattern Name", "")]
-                identities.extend(row.get("Aliases", "").split("|"))
-                for identity in identities:
-                    if identity.strip():
-                        lookup[identity.strip().casefold()] = row
-            return lookup
+        lookup = {}
+        for row in _read_csv_rows(DATA_DIR / "landing.csv"):
+            identities = [row.get("Pattern ID", ""), row.get("Pattern Name", "")]
+            identities.extend(row.get("Aliases", "").split("|"))
+            for identity in identities:
+                if identity.strip():
+                    lookup[identity.strip().casefold()] = row
+        return lookup
 
     @staticmethod
     def _build_style_lookup(styles: list) -> dict:
@@ -506,6 +642,9 @@ class DesignSystemGenerator:
                     domain, config["max_results"])
             else:
                 results[domain] = search(query, domain, config["max_results"])
+        for result in results.values():
+            if result.get("error"):
+                raise DataFileError(result["error"])
         return results
 
     def _find_reasoning_rule(self, category: str) -> dict:
@@ -621,9 +760,14 @@ class DesignSystemGenerator:
         variance_info = _resolve_dial("variance", variance)
         motion_info = _resolve_dial("motion", motion)
         density_info = _resolve_dial("density", density)
+        light_mode_query = _light_mode_search_query(query)
+        explicit_light = light_mode_query is not None
+        search_query = light_mode_query if explicit_light else _strip_negated_dark(query)
 
         # Step 1: First search product to get category
-        product_result = search(query, "product", 1)
+        product_result = search(search_query, "product", 1)
+        if product_result.get("error"):
+            raise DataFileError(product_result["error"])
         product_results = product_result.get("results", [])
         category = "General"
         if product_results:
@@ -650,14 +794,23 @@ class DesignSystemGenerator:
                 if not _style_is_blur_heavy(self._resolve_style(kw) or {"Style Category": kw})
             ]
             effective_style_priority = filtered_priority + _DENSE_APP_STYLE_PRIORITY
+        if explicit_light:
+            effective_style_priority = [
+                keyword for keyword in effective_style_priority
+                if _style_suits_light_mode(self._resolve_style(keyword))
+            ]
 
         # Step 3: Multi-domain search with style priority hints
         search_results = self._multi_domain_search(
-            query, category, reasoning, effective_style_priority)
+            search_query, category, reasoning, effective_style_priority)
         search_results["product"] = product_result  # Reuse product search
 
         # Step 4: Select best matches from each domain using priority
         style_results = self._extract_results(search_results.get("style", {}))
+        if explicit_light:
+            style_results = [style for style in style_results if _style_suits_light_mode(style)]
+            if not style_results:
+                style_results = [self._resolve_style("minimalism-and-swiss-style")]
         color_results = self._extract_results(search_results.get("color", {}))
         typography_results = self._extract_results(search_results.get("typography", {}))
         landing_results = self._extract_results(search_results.get("landing", {}))
@@ -668,9 +821,21 @@ class DesignSystemGenerator:
         # Resolve the mode from the style + query first, then pick a palette that
         # agrees with it. Ranking colors independently is what let a dark-primary
         # style ship with a light background.
-        color_mode = reasoning.get("preferred_mode") or _resolve_color_mode(query, best_style)
-        best_color = _select_palette_for_mode(color_results, color_mode, category)
+        color_mode = "light" if explicit_light else (
+            reasoning.get("preferred_mode") or _resolve_color_mode(query, best_style)
+        )
+        best_color = _select_palette_for_mode(
+            color_results, color_mode, category, explicit_light=explicit_light)
         best_typography = typography_results[0] if typography_results else {}
+
+        preview_lang, preview_direction = resolve_preview_locale(query, lang=lang)
+        if not (lang and str(lang).strip()) and not ui_direction and preview_lang == "en" and project_name:
+            preview_lang, preview_direction = resolve_preview_locale(project_name)
+        # A Chinese UI needs CJK fonts; the mood-ranked Latin pairing cannot render it.
+        chinese_script = _chinese_script(preview_lang)
+        if chinese_script:
+            best_typography = self._typography_row(
+                _CHINESE_TYPOGRAPHY[chinese_script]) or best_typography
         best_landing = next(
             (row for row in landing_results
              if row.get("Pattern Name") == reasoning.get("pattern")),
@@ -689,6 +854,8 @@ class DesignSystemGenerator:
         motion_snippet = {}
         if motion_info:
             motion_result = search(f"{query} {motion_info['tier']}", "gsap", 5)
+            if motion_result.get("error"):
+                raise DataFileError(motion_result["error"])
             motion_matches = motion_result.get("results", [])
             tiered = [m for m in motion_matches if m.get("Intensity Tier") == motion_info["tier"]]
             if tiered:
@@ -702,9 +869,6 @@ class DesignSystemGenerator:
         reasoning_effects = reasoning.get("key_effects", "")
         combined_effects = style_effects if style_effects else reasoning_effects
 
-        preview_lang, preview_direction = resolve_preview_locale(query, lang=lang)
-        if not lang and not ui_direction and preview_direction == "ltr" and project_name:
-            preview_lang, preview_direction = resolve_preview_locale(project_name)
         effective_direction = direction or preview_direction
         effective_ui_direction = ui_direction or effective_direction
 
@@ -768,7 +932,7 @@ class DesignSystemGenerator:
             },
             "key_effects": combined_effects,
             "anti_patterns": _filter_anti_patterns_for_mode(
-                reasoning.get("anti_patterns", ""), color_mode
+                reasoning.get("anti_patterns", ""), color_mode, explicit_light=explicit_light
             ),
             "decision_rules": reasoning.get("decision_rules", {}),
             "activated_rules": reasoning.get("activated_rules", []),
@@ -1344,7 +1508,7 @@ def generate_design_system(query: str, project_name: str = None, output_format: 
         force: If True, overwrite an existing MASTER.md; otherwise persistence
                is skipped (with a status message) when one already exists
         preview: If True, write a self-contained preview.html of this system
-        lang: Optional preview language tag (for example, "ar" or "he")
+        lang: Optional preview language tag (for example, "ar", "he" or "zh-Hant")
         direction: Optional preview text direction ("ltr" or "rtl")
         ui_direction: Optional preview UI chrome direction ("ltr" or "rtl"),
                independent of mixed-script project titles
@@ -1401,14 +1565,33 @@ def generate_design_system(query: str, project_name: str = None, output_format: 
 
 
 # ============ PERSISTENCE FUNCTIONS ============
+# Keeps persisted names far below the 255-byte file name limit and Windows'
+# 260-character path limit, even with ".md" and the temp-file affixes added.
+MAX_SLUG_LENGTH = 80
+
+
 def safe_slug(name, fallback: str = "default") -> str:
     """Slugify a name into a single safe path segment.
 
-    Only [a-z0-9_-] survives; every other character (including '/', '\\' and
-    '.') collapses into '-'. This makes path traversal via project/page names
+    Only letters, digits, combining marks, '_' and '-' survive (Unicode included,
+    so non-ASCII names stay distinct); every other character (including '/', '\\'
+    and '.') collapses into '-'. This makes path traversal via project/page names
     (e.g. "../../etc") impossible — the slug can never leave its parent dir.
+
+    Slugs longer than MAX_SLUG_LENGTH bytes are cut and end with a short hash of
+    the full slug, so long names still map to distinct, writable paths.
     """
-    slug = re.sub(r'[^a-z0-9_-]+', '-', str(name).lower()).strip('-')
+    name = unicodedata.normalize("NFC", str(name).lower())
+    # \w drops combining marks (Devanagari, Thai, Arabic vowel signs), which would
+    # merge e.g. कि and की; keep them attached to their base letter
+    kept = "".join(c if c.isalnum() or c in "_-" or unicodedata.category(c).startswith("M") else "-"
+                   for c in name)
+    slug = re.sub(r'-+', '-', kept).strip('-')
+    # File name limits count bytes, and a non-ASCII character takes 2 to 4 of them
+    raw = slug.encode("utf-8")
+    if len(raw) > MAX_SLUG_LENGTH:
+        digest = hashlib.sha1(raw).hexdigest()[:8]
+        slug = f"{raw[:MAX_SLUG_LENGTH - 9].decode('utf-8', 'ignore').rstrip('-')}-{digest}"
     return slug or fallback
 
 

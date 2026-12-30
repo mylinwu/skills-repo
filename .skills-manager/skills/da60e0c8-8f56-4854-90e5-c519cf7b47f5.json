@@ -10,6 +10,6 @@
     "ref": "anthropics/claude-plugins-official/claude-md-improver",
     "subpath": "plugins\\claude-md-management\\skills\\claude-md-improver",
     "branch": null,
-    "revision": "03ee161f621d745fa84a4b88e935cebdbf446fd3"
+    "revision": "c9308d8f85c0dd11919e9c9620743e5246980241"
   }
 }

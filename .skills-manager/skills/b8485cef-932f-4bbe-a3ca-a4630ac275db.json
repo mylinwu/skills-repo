@@ -8,8 +8,8 @@
   "source": {
     "type": "skillssh",
     "ref": "google-labs-code/stitch-skills/design-md",
-    "subpath": "plugins\\stitch-utilities\\skills\\design-md",
+    "subpath": "plugins/stitch-utilities/skills/design-md",
     "branch": null,
-    "revision": "74b8bcf98757c27ba6038f08e79ce5c901c11f71"
+    "revision": "5f0a59a4b58fd4e1eac60b95447bfb8005412902"
   }
 }

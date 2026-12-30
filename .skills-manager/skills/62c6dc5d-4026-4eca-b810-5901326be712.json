@@ -8,8 +8,8 @@
   "source": {
     "type": "skillssh",
     "ref": "mvanhorn/last30days-skill/last30days",
-    "subpath": "skills\\last30days",
+    "subpath": "skills/last30days",
     "branch": null,
-    "revision": "f9dadcaf1797cf5ed38f2c1eb50841f37c2d46c7"
+    "revision": "9e8da8e096b8c15d1e93406d649b7ca80a78f94c"
   }
 }

@@ -8,8 +8,8 @@
   "source": {
     "type": "skillssh",
     "ref": "mattpocock/skills/improve-codebase-architecture",
-    "subpath": "skills\\engineering\\improve-codebase-architecture",
+    "subpath": "skills/engineering/improve-codebase-architecture",
     "branch": null,
-    "revision": "1fffdf0c54d934d4cde43044cdf7477ec5284dfd"
+    "revision": "558baad362af1352fb24c7998d758ba15ed8d581"
   }
 }

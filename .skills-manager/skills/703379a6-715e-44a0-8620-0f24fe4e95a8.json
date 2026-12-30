@@ -8,8 +8,8 @@
   "source": {
     "type": "skillssh",
     "ref": "nextlevelbuilder/ui-ux-pro-max-skill/ui-ux-pro-max",
-    "subpath": ".claude\\skills\\ui-ux-pro-max",
+    "subpath": ".claude/skills/ui-ux-pro-max",
     "branch": null,
-    "revision": "b37ebc7a00bbc9052216b908d6e6c12e869bc9c2"
+    "revision": "c5bf3c9af7498dd38ffc0cf74b3c244208d42ea6"
   }
 }

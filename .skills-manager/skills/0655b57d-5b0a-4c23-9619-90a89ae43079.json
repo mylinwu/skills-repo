@@ -8,8 +8,8 @@
   "source": {
     "type": "skillssh",
     "ref": "firecrawl/cli/firecrawl",
-    "subpath": "skills\\firecrawl",
+    "subpath": "skills/firecrawl",
     "branch": null,
-    "revision": "5de741d7953e504b4ba130ba6634ce261d7ec2b2"
+    "revision": "1d7eda80661081f088c2f2d87a54208898f44cb6"
   }
 }

@@ -1,7 +1,7 @@
 ---
 name: getnote
-version: 2.6.2
-description: 通过官方 getnote CLI 连接得到大脑，完成浏览器授权、连接诊断、CLI 升级，以及保存、查询、搜索和管理真实笔记。用户要按录音台或录音卡来源找笔记、保存链接/图片、上传文件到知识库、查询文件限制、读取标记/发芽报告/时间线、整理知识库/文件夹、订阅博主、管理标签，或明确要求登录、诊断或升级时使用；不会自行安装或更新 Skill。
+version: 2.9.1
+description: 通过官方 getnote CLI 连接得到大脑（也叫 Get 笔记、GetNote），完成浏览器授权、连接诊断、CLI 升级，以及保存、查询、搜索和管理真实笔记。用户要按录音台、录音卡或耳机来源找笔记、保存链接/图片、上传文件到知识库、查询文件限制、读取标记/发芽报告/时间线、整理知识库/文件夹、订阅博主、管理标签、读取已有个人画像、首次生成个人画像或查询各来源内容数量，或明确要求登录、诊断或升级时使用；不会自行安装或更新 Skill。
 metadata:
   openclaw:
     emoji: "🧠"
@@ -15,7 +15,7 @@ metadata:
         label: "Install official GetNote CLI (npm)"
 ---
 
-# 得到大脑（原 Get 笔记）
+# 得到大脑
 
 让用户在当前 AI 中直接连接、诊断、升级 CLI，以及保存、查找和整理自己的得到大脑内容。本 Skill 理解用户意图、加载对应领域参考，并交给官方 `getnote` CLI 执行真实操作。
 
@@ -24,7 +24,7 @@ metadata:
 - 本 Skill 会按用户请求执行 `getnote` 命令，并通过得到大脑官方 API 读取或修改当前已授权账号的数据。
 - 登录会打开浏览器授权页，并由 CLI 把授权信息保存在其本机配置目录；Skill 不读取、展示或转发完整凭证。仅连接或登录不会运行 setup，也不会向其他 AI 平台安装或同步 Skill；这类操作须另有用户明确同意。
 - 保存、更新、归档、分享和删除会修改远端笔记数据，并遵守下方的确认规则。
-- 只有用户明确要求升级时才执行 `getnote update`；不会自行运行 npm、安装其他软件、下载并覆盖本 Skill 或修改其他 Skill 文件。
+- 只有用户明确要求升级得到大脑时才执行 `getnote update`，执行前说明它会升级 CLI 并同步其随附的五个得到大脑领域 Skill；不修改无关 Skill。本独立 Skill 由宿主更新，不用 npm 或下载脚本覆盖。
 - `getnote` 缺失时使用平台根据 frontmatter `install` 声明提供的官方安装流程；平台要求确认时只请求这一次确认，不查找或运行 `scripts/install.sh`。
 
 ## 能力概览
@@ -60,8 +60,8 @@ CLI 提供 `--response-mode compact` 且服务声明 `response.compact.v1` 时�
 
 例外：用户已授权云 MCP、只需要本地上传文件时，安装 CLI 后仅执行 `getnote upload`，不运行 `setup`、`auth login` 或要求第二次身份授权。按 `references/kb.md` 的直传流程完成；无需上传文件时继续使用云 MCP。
 
-1. 执行 `command -v getnote`。如果 CLI 不存在，调用平台根据 frontmatter `install` 声明提供的 `@getnote/cli` 安装流程；不要让用户选择安装方式，也不要查找本地安装脚本。
-2. 执行 `getnote version` 和 `getnote auth status`，核对 CLI 版本及已有授权；仅登录不安装或同步其他平台的 Skill。
+1. 执行 `getnote version` 检查 CLI（macOS、Linux、Windows 通用）。命令不存在或无法启动时，调用平台根据 frontmatter `install` 声明提供的 `@getnote/cli` 安装流程；不要让用户选择安装方式，也不要查找本地安装脚本。
+2. 结合上一步的版本号执行 `getnote auth status`，核对 CLI 版本及已有授权；仅登录不安装或同步其他平台的 Skill。
 3. 尚未授权时运行 `getnote auth login` 并让用户只在浏览器确认；不得索要 API Key、Cookie 或 Authorization。
 4. 执行 `getnote doctor -o json`。只有命令退出码为 0、`diagnostics_completed=true` 且 `ready=true`，才能说已经连接；`status=degraded` 时说明非阻断警告。诊断建议涉及安装、更新或本地文件变更时，按 `references/auth.md` 先取得用户同意。
 5. 先运行 `getnote notes --limit 1 -o json` 做无写入验收。只有用户同意时才保存测试笔记，而且必须返回真实标题、字符串笔记 ID 和可打开的 `note_url` 才算完成。
@@ -84,7 +84,7 @@ CLI 提供 `--response-mode compact` 且服务声明 `response.compact.v1` 时�
 - 保存、查看、修改、分享和深层内容：[`references/note.md`](references/note.md)
 - 按书名或书籍作者查笔记：先读 [`references/kb.md`](references/kb.md)，区分书名 query 与作者 author，按用户要全部笔记还是划线选择筛选，并按完整分页读取。
 - 按课程名、文稿标题、授课人或评论找划线：先读 [`references/search.md`](references/search.md)。已知课程名/老师先定位课程容器，再按真实容器身份列笔记；少量个人笔记按预算批读原文/评论。有精确来源 ID/文章链接时读 [`references/note.md`](references/note.md)，无需先语义搜索。保留目录不完整警告，翻页结束不代表目录缺失已解决。
-- 查录音台、录音卡、即时录音、上传音频或自己录制的课堂笔记：读 [`references/note.md`](references/note.md) 的真实类型映射，不默认限定得到课程引用。
+- 查录音台、录音卡、耳机、即时录音、上传音频或自己录制的课堂笔记：读 [`references/note.md`](references/note.md) 的真实类型映射，不默认限定得到课程引用。
 - 按模糊主题或自然语言查找候选笔记：[`references/search.md`](references/search.md)
 - 知识库、文件上传、文件夹、博主订阅和直播：[`references/kb.md`](references/kb.md)
 - 查看、添加和删除标签：[`references/tag.md`](references/tag.md)
@@ -125,8 +125,14 @@ CLI 提供 `--response-mode compact` 且服务声明 `response.compact.v1` 时�
 
 ## 用户要求更新
 
-用户说“更新得到大脑”已经构成完整更新授权，不再让用户选择内部组件：
+用户明确要求“更新得到大脑”时，先说明更新范围：官方 CLI 和其随附的五个得到大脑领域 Skill；不改无关 Skill。若用户只要求更新当前独立 Skill，只走 ClawHub/OpenClaw 宿主流程，不执行 CLI 更新。
 
 1. 按 `references/auth.md` 执行 `getnote update`，升级 CLI、同步 CLI 随附的五个领域 Skill 并完成诊断。
 2. 使用 ClawHub/OpenClaw 的宿主流程检查并更新当前独立 Skill；平台需要用户确认时，只提供唯一必要的确认动作。
 3. 本 Skill 不通过 CLI、npm 或下载脚本覆盖自身文件。
+
+## 画像、记忆统计与追加进展
+
+用户明确要求查看得到大脑的“小步眼中的你”或使用其中个人背景时，按 references/auth.md 读取已有个人画像；普通一句“你了解我吗”不自动读取私有画像，先确认是否要查得到大脑。用户明确要求或同意首次生成画像时，按 references/auth.md 调用受支持的 CLI 命令。问“我有多少条笔记”读取独立的数量统计。只返回当前各来源数量，不返回具体记忆、工作经历或按日期排列的时间线，也不能据此推断跨设备记忆同步。没有日期筛选或历史对比，不能用这些累计数量回答“本周新增多少”。两者分开授权，不把 AI 画像当事实，不把学习留痕总量说成笔记数。
+
+“把这段进展补到周报”按 references/note.md 先确认目标、数字版本与新增内容，再安全追加；“找标题包含周报、带工作标签的笔记”按 references/search.md 与 references/tag.md 查询真实标签 ID，保留分页条件。以上能力需 CLI 1.14.0 或更新版本，并核对 capabilities 和真实接口；旧命令保持兼容。

@@ -66,7 +66,10 @@ def _css_color(value, fallback=None) -> str:
 
 
 def _css_font(name: str) -> str:
-    cleaned = re.sub(r'["\\]', "", (name or "").strip())
+    # Font family names are letters, digits, spaces and hyphens. Anything else
+    # (quotes, backslashes, `<`, `;`, braces) could break out of the CSS string
+    # or close the surrounding <style> block, so drop it.
+    cleaned = re.sub(r"[^\w \-]", "", (name or "").strip()).strip()
     return cleaned or "sans-serif"
 
 
@@ -114,7 +117,8 @@ def format_preview_html(design_system: dict) -> str:
     explicit_lang = design_system.get("lang")
     explicit_direction = design_system.get("direction")
     if explicit_ui_direction in ("ltr", "rtl"):
-        html_lang = explicit_lang or "en"
+        normalized_lang = str(explicit_lang).strip().replace("_", "-") if explicit_lang is not None else ""
+        html_lang = normalized_lang or "en"
         direction = explicit_ui_direction
     else:
         html_lang, direction = resolve_preview_locale(

@@ -3,6 +3,12 @@
 
 通过官方 `getnote` CLI 完成真实操作。不要自己拼 OpenAPI 请求、ID 或笔记链接；机器调用优先使用 `-o json`，以退出码和下述结果契约判断结果。
 
+## 来源、类型与读取完整性
+
+先看当前命令帮助是否支持 `--include`。需要辨别来源或检查读取是否完整时，可在 `getnote notes` 或 `getnote note <id>` 后加 `--include classification,read_status -o json`，也可单选其中一项。旧版 CLI 省略该参数。翻页保留原条件、页大小和字段选择，原样传回 `pagination.next_cursor`，旧响应使用 `cursor`。当 `total_scope=legacy_home` 时，`total` 是首页总数，不能当作符合筛选的笔记数。
+
+按来源和类型筛选时，优先使用每条笔记的 `classification.source` 和 `classification.note_type`，中文名称仅用于展示。旧版 `source` 仍可能返回 `vendor_moan`（录音台）或 `earclip`（耳机），与 `recording_station`、`earphones` 分别等价。分类缺失时保留原字段，不能据此断定笔记没有设备来源。`applied_filters` 描述整次查询生效的筛选条件。`partial=true` 时根据 `warnings` 说明哪些数据未能取得，不能当成确实为空。
+
 ## 大结果按需读取
 
 先核对命令帮助和真实响应的 `response.compact.v1`。列表、搜索和批量读取可显式使用 `--response-mode compact`；省略参数的旧调用保持原样。服务未支持或超出预算时明确报错，不去掉 compact 重试。
@@ -54,12 +60,12 @@
 
 不确定参数时先运行目标命令 `--help`。
 
-## 录音台与录音卡来源定位
+## 录音台、录音卡与耳机来源定位
 
-设备来源与笔记类型是两个独立条件。用户明确说“录音台”“AI录音台”“墨案/MOAN录音台”时使用 `--source vendor_moan`；“录音卡”“GetSeed录音卡”使用 `--source getseed`。查设备全部笔记时只限定来源，不额外加 `--note-type audio` 或 `meeting`，避免漏掉其他实际类型；录音卡长录音和闪念也由同一个 getseed 来源覆盖。用户明确只要长录音/闪念时，才分别叠加 `recorder_audio` / `recorder_flash_audio`。
+设备来源与笔记类型是两个独立条件。用户明确说“录音台”“AI录音台”“墨案/MOAN录音台”时使用 `--source recording_station`；“录音卡”“GetSeed录音卡”使用 `--source getseed`，耳机使用 `--source earphones`。旧参数 `vendor_moan` 和 `earclip` 分别对应录音台和耳机，仍可原样传入。个人授权无需登记 SN。查设备全部笔记时只限定来源，不额外加 `--note-type audio` 或 `meeting`，避免漏掉其他实际类型；录音卡长录音和闪念也由同一个 getseed 来源覆盖。用户明确只要长录音/闪念时，才分别叠加 `recorder_audio` / `recorder_flash_audio`。
 
 ```bash
-getnote notes --source vendor_moan --page-size 20 --all -o json
+getnote notes --source recording_station --page-size 20 --all -o json
 getnote notes --source getseed --page-size 20 --all -o json
 ```
 
@@ -105,15 +111,17 @@ getnote notes --source dedao --course-type '<course_type>' --course-id '<course_
 
 课程容器身份是 course_type+course_id；当前66，不能用课节65的 resource_id 代替。课程筛选包含课程直接引用和所属课节，增量 reference.course 不改旧 resource_id。首版 course+topic_id 不支持，不用个人笔记冒充知识库交集。新能力缺失时报告不支持，不删除筛选继续查询。
 
-单篇文稿已有真实 reference ID 或文章 URL 时继续使用旧精确筛选：
+可以用课节 ID 或得到课节链接查询引用笔记。
 
 ```bash
 getnote notes --source dedao --note-type ref --reference-type course_article --reference-id '<reference.resource_id>' --all -o json
-# 缺少资源 ID，但有 reference.article.url 时，可改用精确文章 URL
+# 没有课节 ID 时可传 reference.article.url 中的得到课节链接
 getnote notes --source dedao --note-type ref --article-url '<reference.article.url>' --all -o json
 ```
 
-平台值取 `reference.source`；资源类型取 `reference.resource_type`，不要用标签或内部 ptype 猜枚举。`--reference-id` 必须同时传 `--source` 和 `--reference-type`。课程文稿的 resource_id 指向单篇文稿，课程筛选再加 reference-id 时取交集。resource_id、course_id、original_note_id、书 ID 与笔记 ID 是不同身份；全程用返回的字符串。课程主页不传到 --article-url，也不解析编码 ID；文章 URL 保留 query/fragment。同篇文稿的不同笔记 ID 仍是不同划线。
+平台值取 `reference.source`，资源类型取 `reference.resource_type`，不要用标签或内部 ptype 猜枚举。`--reference-id` 必须同时传 `--source` 和 `--reference-type`。课程筛选再加课节 ID 时取交集。resource_id、course_id、original_note_id、书 ID 与笔记 ID 是不同身份，全程用返回的字符串。同篇文稿的不同笔记 ID 仍是不同划线。
+
+`--article-url` 只接受得到课节链接和跳转到课节的得到官方短链。保留链接中的参数，由服务端解析课节 ID。课程主页和站外链接会报参数错误。请勿用笔记列表判断站外链接是否保存过。
 
 创建、正文编辑、记录更新是三个独立时间轴。按需使用 `--created-from/to`、`--edited-from/to`、`--record-updated-from/to`，值必须为带时区 RFC3339；区间 from 包含、to 不包含。不得把 `updated_at` 当正文编辑时间。“今天/上周”按用户当前日期和时区换算边界；保存时间不是文章发布日期，不把“最近”擅自解释成固定一个月。用户同时限定课程/知识库时保留这些条件。
 
@@ -228,3 +236,7 @@ API 失败时回复失败步骤、`error.message/reason`、是否可重试和 `r
 群聊或共享会话中只先展示必要标题和链接，不主动展开私密全文。
 
 - 引用原话、数字、日期或上限前，先核对实际读取的正文或对应分段；列表预览和搜索片段只用于定位。出处按实际读取范围列出；有待读或未覆盖的资料就说明缺口，不能宣称全部读完。
+
+## 安全追加笔记
+
+用户要“追加新进展”时，先 `getnote note <id> -o json` 核实原文、目标和数字 `version`，确认新增内容，再执行 `getnote note append <id> --content "仅本次新增内容" --expected-version <version> --request-id <唯一编号> --yes -o json`。只追加，原文保留；替换仍用 update。结果不确定先核对原笔记，不换编号盲重试；版本冲突重新确认，不自动读新版本重写。同一次重试保持内容、版本和请求编号完全一致。
