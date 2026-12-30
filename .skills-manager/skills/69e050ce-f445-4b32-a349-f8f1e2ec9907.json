@@ -9,6 +9,7 @@
     "type": "skillssh",
     "ref": "morluto/rea/reverse-engineer-anything",
     "subpath": ".agents\\skills\\reverse-engineer-anything",
-    "branch": null
+    "branch": null,
+    "revision": "9071a418b75934b0290ddfab146061997771441c"
   }
 }

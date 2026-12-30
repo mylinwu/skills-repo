@@ -9,6 +9,7 @@
     "type": "skillssh",
     "ref": "mattpocock/skills/implement",
     "subpath": "skills\\engineering\\implement",
-    "branch": null
+    "branch": null,
+    "revision": "e4d08bbd9e963d9c2ffabefe892a6b2e7f3d1ed1"
   }
 }

@@ -9,6 +9,7 @@
     "type": "skillssh",
     "ref": "minimax-ai/cli/mmx-cli",
     "subpath": "skill",
-    "branch": null
+    "branch": null,
+    "revision": "95de8fee916b1f1ae1d96069b31b9d7be05ed391"
   }
 }

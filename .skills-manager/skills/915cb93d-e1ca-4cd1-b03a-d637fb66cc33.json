@@ -9,6 +9,7 @@
     "type": "skillssh",
     "ref": "shadcn/improve/improve",
     "subpath": "skills\\improve",
-    "branch": null
+    "branch": null,
+    "revision": "cac56e1ebd3c279aa9153616cfeac7b174ab90f9"
   }
 }

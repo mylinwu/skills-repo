@@ -9,6 +9,7 @@
     "type": "skillssh",
     "ref": "firecrawl/firecrawl-workflows/firecrawl-deep-research",
     "subpath": "skills\\firecrawl-deep-research",
-    "branch": null
+    "branch": null,
+    "revision": "d2a986240f9d786ae54fc33fcfd9ad37308e9cc3"
   }
 }

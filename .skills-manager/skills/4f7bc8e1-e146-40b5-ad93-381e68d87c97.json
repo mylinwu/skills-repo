@@ -9,6 +9,7 @@
     "type": "skillssh",
     "ref": "alirezarezvani/claude-skills/self-improving-agent",
     "subpath": "engineering-team\\self-improving-agent\\skills\\self-improving-agent",
-    "branch": null
+    "branch": null,
+    "revision": "40b19f35dbeb989f87fae219f700cbc7af635a61"
   }
 }

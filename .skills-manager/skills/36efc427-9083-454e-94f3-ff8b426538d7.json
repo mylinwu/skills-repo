@@ -9,6 +9,7 @@
     "type": "git",
     "ref": "https://github.com/op7418/guizang-yingzao-skill",
     "subpath": "yingzao",
-    "branch": null
+    "branch": null,
+    "revision": "58c9b8738858bae0ab2c669d0a0fead90d4a80c9"
   }
 }

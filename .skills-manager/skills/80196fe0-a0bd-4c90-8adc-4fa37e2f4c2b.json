@@ -9,6 +9,7 @@
     "type": "git",
     "ref": "https://github.com/montageai/niwo-render-everything",
     "subpath": "skills\\niwo-render-everything",
-    "branch": null
+    "branch": null,
+    "revision": "de7dabe1e1d809f0ccc0c96bacac11b5a609bc14"
   }
 }

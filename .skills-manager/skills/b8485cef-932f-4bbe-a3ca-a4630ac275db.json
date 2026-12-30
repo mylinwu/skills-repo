@@ -9,6 +9,7 @@
     "type": "skillssh",
     "ref": "google-labs-code/stitch-skills/design-md",
     "subpath": "plugins\\stitch-utilities\\skills\\design-md",
-    "branch": null
+    "branch": null,
+    "revision": "74b8bcf98757c27ba6038f08e79ce5c901c11f71"
   }
 }

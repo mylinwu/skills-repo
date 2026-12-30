@@ -9,6 +9,7 @@
     "type": "skillssh",
     "ref": "firecrawl/cli/firecrawl",
     "subpath": "skills\\firecrawl",
-    "branch": null
+    "branch": null,
+    "revision": "5de741d7953e504b4ba130ba6634ce261d7ec2b2"
   }
 }

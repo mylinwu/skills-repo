@@ -9,6 +9,7 @@
     "type": "skillssh",
     "ref": "openrouterteam/skills/openrouter-tts",
     "subpath": "skills\\openrouter-tts",
-    "branch": null
+    "branch": null,
+    "revision": "8df47ee76b2c3ff06ab8c7828d1d47a62e05872d"
   }
 }

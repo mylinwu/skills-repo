@@ -9,6 +9,7 @@
     "type": "git",
     "ref": "https://github.com/mylinwu/lw-skills/tree/main/skills",
     "subpath": "skills\\wu-jun-perspective",
-    "branch": "main"
+    "branch": "main",
+    "revision": "d0c9f13c491abf698f146480b5b13eb1c6c35b4c"
   }
 }

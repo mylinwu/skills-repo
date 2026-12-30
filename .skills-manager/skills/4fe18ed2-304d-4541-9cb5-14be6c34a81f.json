@@ -9,6 +9,7 @@
     "type": "skillssh",
     "ref": "op7418/guizang-ppt-skill/guizang-ppt-skill",
     "subpath": null,
-    "branch": null
+    "branch": null,
+    "revision": "93d21bf4a73a851907a6eb00acbf30618236667a"
   }
 }

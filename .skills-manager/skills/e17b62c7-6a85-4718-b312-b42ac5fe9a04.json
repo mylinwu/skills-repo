@@ -9,6 +9,7 @@
     "type": "skillssh",
     "ref": "emiliodominguez/threejs-skills/threejs-assets",
     "subpath": "skills\\threejs-assets",
-    "branch": null
+    "branch": null,
+    "revision": "03856a2a49c3b5ad33045117941e9681ce8800e8"
   }
 }

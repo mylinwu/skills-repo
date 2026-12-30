@@ -9,6 +9,7 @@
     "type": "skillssh",
     "ref": "kkkkhazix/khazix-skills/aihot",
     "subpath": "aihot",
-    "branch": null
+    "branch": null,
+    "revision": "76fc0f8e8245b40a809d8eed89b27f04cbcf81bb"
   }
 }

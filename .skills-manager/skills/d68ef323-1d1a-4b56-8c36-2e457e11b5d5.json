@@ -9,6 +9,7 @@
     "type": "skillssh",
     "ref": "lucasmarkes/hairline/hairline-create",
     "subpath": "skills\\hairline-create",
-    "branch": null
+    "branch": null,
+    "revision": "034f4bf9902c6adcf3cf39d82f85e6010cb4e094"
   }
 }

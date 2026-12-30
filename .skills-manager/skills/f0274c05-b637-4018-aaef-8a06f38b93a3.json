@@ -9,6 +9,7 @@
     "type": "skillssh",
     "ref": "done-0/hotdaily-skill/hotdaily",
     "subpath": "hotdaily",
-    "branch": null
+    "branch": null,
+    "revision": "8f790c84501dc0ac1b6e5027b7cd6a3672157685"
   }
 }

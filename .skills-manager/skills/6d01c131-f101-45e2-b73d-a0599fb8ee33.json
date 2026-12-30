@@ -9,6 +9,7 @@
     "type": "skillssh",
     "ref": "mattpocock/skills/tdd",
     "subpath": "skills\\engineering\\tdd",
-    "branch": null
+    "branch": null,
+    "revision": "1fffdf0c54d934d4cde43044cdf7477ec5284dfd"
   }
 }

@@ -9,6 +9,7 @@
     "type": "skillssh",
     "ref": "mattpocock/skills/to-tickets",
     "subpath": "skills\\engineering\\to-tickets",
-    "branch": null
+    "branch": null,
+    "revision": "61703f8f71d668e40369940cc95e0d758d02e67b"
   }
 }

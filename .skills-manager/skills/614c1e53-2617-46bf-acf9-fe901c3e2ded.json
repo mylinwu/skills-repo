@@ -9,6 +9,7 @@
     "type": "skillssh",
     "ref": "nidhinjs/prompt-master/prompt-master",
     "subpath": null,
-    "branch": null
+    "branch": null,
+    "revision": "49b3a72469b1e7287d66387004ccfcca90e5968a"
   }
 }

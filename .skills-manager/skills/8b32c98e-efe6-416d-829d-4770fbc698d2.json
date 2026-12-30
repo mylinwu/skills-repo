@@ -9,6 +9,7 @@
     "type": "skillssh",
     "ref": "88lin/computer-repair-skill/computer-repair-skill",
     "subpath": "skills\\computer-repair-skill",
-    "branch": null
+    "branch": null,
+    "revision": "a163120503ec7b192daf82c64ce434f0c5b060f2"
   }
 }

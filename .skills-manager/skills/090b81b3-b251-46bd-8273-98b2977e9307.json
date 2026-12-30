@@ -9,6 +9,7 @@
     "type": "skillssh",
     "ref": "openclaw/openclaw/summarize",
     "subpath": "skills\\summarize",
-    "branch": null
+    "branch": null,
+    "revision": "e30d76012b774a20a0d0967478d0ec311606dd4e"
   }
 }

@@ -9,6 +9,7 @@
     "type": "skillssh",
     "ref": "alchaincyf/huashu-design/huashu-design",
     "subpath": null,
-    "branch": null
+    "branch": null,
+    "revision": "59065698ad63f87ea1532c126c87f488d4f93fd6"
   }
 }

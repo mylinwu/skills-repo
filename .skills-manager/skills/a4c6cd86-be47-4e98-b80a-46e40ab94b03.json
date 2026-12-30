@@ -9,6 +9,7 @@
     "type": "skillssh",
     "ref": "mattpocock/skills/writing-fragments",
     "subpath": "skills\\in-progress\\writing-fragments",
-    "branch": null
+    "branch": null,
+    "revision": "61703f8f71d668e40369940cc95e0d758d02e67b"
   }
 }
